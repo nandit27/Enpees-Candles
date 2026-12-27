@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import Logo from './Logo';
 
 /* ─────────────────────────────────────────────────────────────────────
    Footer. Editorial flat layout.
@@ -130,13 +131,7 @@ export default function Footer() {
                 <div className="grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-10 lg:py-20">
                     {/* Brand block */}
                     <div className="lg:col-span-4">
-                        <div className="flex items-center gap-3">
-                            <BrandMark className="h-9 w-9 text-[#4A2A1A]" />
-                            <span className="leading-none">
-                                <span className="lp-display block text-lg tracking-wide sm:text-xl">Fleroma</span>
-                                <span className="font-jost text-[9px] uppercase tracking-[0.3em] text-[#4A2A1A]/60">Hand-poured candles</span>
-                            </span>
-                        </div>
+                        <Logo className="h-8 sm:h-9" />
                         <p className="lp-lede mt-6 max-w-[26rem] !text-[14px]">
                             A two-room studio in Rajkot, pouring soy wax into the shapes we wish
                             someone had made for us. Small batches, hand-finished, posted with care.
@@ -224,33 +219,5 @@ export default function Footer() {
                 </div>
             </div>
         </footer>
-    );
-}
-
-/* Brand mark: a single flame-as-wick glyph drawn with two strokes.
-   Real composition (not a stock flame emoji). Solid amber dot at the
-   wick's base mirrors the same motif used in the page's hero. */
-function BrandMark({ className = '' }) {
-    return (
-        <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
-            {/* Outer flame outline */}
-            <path
-                d="M20 5.5c4.6 4.4 7.2 8 7.2 11.4a7.2 7.2 0 1 1-14.4 0C12.8 13.5 15.4 9.9 20 5.5Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinejoin="round"
-            />
-            {/* Inner core */}
-            <path
-                d="M20 12.4c2.4 2.3 3.6 4.2 3.6 5.9a3.6 3.6 0 1 1-7.2 0c0-1.7 1.2-3.6 3.6-5.9Z"
-                fill="currentColor"
-                opacity="0.55"
-            />
-            {/* Wick */}
-            <line x1="20" y1="25.6" x2="20" y2="33.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            {/* Base dot */}
-            <circle cx="20" cy="35" r="1.6" fill="currentColor" />
-        </svg>
     );
 }

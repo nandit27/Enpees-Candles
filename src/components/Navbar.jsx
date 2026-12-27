@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import Logo from './Logo';
 
 const NAV_LINKS = [
     { to: '/', label: 'Home' },
@@ -13,28 +14,6 @@ const WHATSAPP_NUMBER = '919173958589';
 const WHATSAPP_CATALOG_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     'Hello Fleroma Candles! Please share your product catalog.'
 )}`;
-
-// Brand mark: a lit wick. Same idea as the page's wick rail.
-function FlameMark({ className = '' }) {
-    return (
-        <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-            <path
-                d="M12 2.5c3.4 3.3 5.2 6 5.2 8.7a5.2 5.2 0 1 1-10.4 0C6.8 8.5 8.6 5.8 12 2.5Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinejoin="round"
-            />
-            {/* inner core: reads as flame, not leaf, at 24px */}
-            <path
-                d="M12 7.6c1.7 1.7 2.6 3.1 2.6 4.4a2.6 2.6 0 1 1-5.2 0c0-1.3.9-2.7 2.6-4.4Z"
-                fill="currentColor"
-                opacity="0.42"
-            />
-            <path d="M12 21.5v-5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-        </svg>
-    );
-}
 
 const Navbar = ({ overHero = false, className = '' }) => {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -99,12 +78,8 @@ const Navbar = ({ overHero = false, className = '' }) => {
                 }`}
             >
                 <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 sm:px-8 lg:px-12">
-                    <Link to="/" className="flex items-center gap-3 transition-opacity hover:opacity-85">
-                        <FlameMark className="h-7 w-7 text-[#4A2A1A]" />
-                        <span className="leading-none">
-                            <span className="lp-display block text-lg tracking-wide sm:text-xl">Fleroma</span>
-                            <span className="lp-eyebrow block text-[8px] !tracking-[0.34em] text-[#4A2A1A]/60">Candles</span>
-                        </span>
+                    <Link to="/" className="flex shrink-0 items-center transition-opacity hover:opacity-85">
+                        <Logo className="h-[22px] sm:h-7" />
                     </Link>
 
                     <nav className="hidden items-center gap-10 md:flex">
@@ -220,7 +195,7 @@ const Navbar = ({ overHero = false, className = '' }) => {
                     style={{ transform: menuOpen ? 'translateX(0)' : 'translateX(100%)' }}
                 >
                     <div className="mb-10 flex items-center justify-between">
-                        <FlameMark className="h-6 w-6 text-[#4A2A1A]" />
+                        <Logo className="h-[22px]" />
                         <button
                             onClick={() => setMenuOpen(false)}
                             aria-label="Close menu"
