@@ -11,6 +11,7 @@ const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orderRoutes');
+const pincodeRoutes = require('./routes/pincodeRoutes');
 const { authMiddleware, adminMiddleware } = require('./middleware/auth');
 
 // Configure Cloudinary
@@ -179,6 +180,9 @@ app.use('/api/auth', authRoutes);
 
 // Order routes
 app.use('/api', orderRoutes);
+
+// Pincode lookup (location + delivery availability)
+app.use('/api/pincode', pincodeRoutes);
 
 // ===== FRAGRANCE ENDPOINTS =====
 

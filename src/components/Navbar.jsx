@@ -41,7 +41,6 @@ const Navbar = ({ overHero = false, className = '' }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [scrolled, setScrolled] = useState(!overHero);
     const [menuOpen, setMenuOpen] = useState(false);
-    const [notice, setNotice] = useState(() => sessionStorage.getItem('enpees-notice') !== 'off');
     const [pop, setPop] = useState(false);
     const navigate = useNavigate();
     const { pathname } = useLocation();
@@ -86,39 +85,11 @@ const Navbar = ({ overHero = false, className = '' }) => {
         }
     };
 
-    const dismissNotice = () => {
-        sessionStorage.setItem('enpees-notice', 'off');
-        setNotice(false);
-    };
-
     return (
         <div
             className={`lp z-50 ${overHero ? 'fixed inset-x-0 top-0' : 'sticky top-0'} ${className}`}
             style={{ background: 'transparent' }}
         >
-            {/* ── Announcement bar ── */}
-            <div
-                className="overflow-hidden transition-all duration-500 ease-out"
-                style={{ maxHeight: notice ? 40 : 0, opacity: notice ? 1 : 0 }}
-            >
-                <div className="flex items-center justify-center gap-3 bg-[#4A2A1A] px-4 py-2.5 text-center">
-                    <p className="lp-eyebrow !text-[#FAF6EF] text-[10px] sm:text-[11px]">
-                        Free shipping over ₹999
-                        <span className="hidden sm:inline"> - Hand-poured in Rajkot</span>
-                    </p>
-                    <button
-                        type="button"
-                        onClick={dismissNotice}
-                        aria-label="Dismiss announcement"
-                        className="text-[#FAF6EF]/70 transition-colors hover:text-[#FAF6EF]"
-                    >
-                        <svg viewBox="0 0 14 14" className="h-3 w-3" aria-hidden="true">
-                            <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
             {/* ── Nav bar ── */}
             <header
                 className={`relative border-b transition-all duration-500 ease-out ${

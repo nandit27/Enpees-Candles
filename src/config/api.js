@@ -47,6 +47,9 @@ export const API_ENDPOINTS = {
     BULK_INQUIRY: `${API_BASE_URL}/inquiries/bulk`,
     REPLY_INQUIRY: `${API_BASE_URL}/inquiries/reply`,
     
+    // Pincode lookup (city/state + delivery availability)
+    PINCODE: (pincode) => `${API_BASE_URL}/pincode/${pincode}`,
+
     // Payments
     CONFIRM_PAYMENT: `${API_BASE_URL}/payments/confirm`,
     

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCart } from '../context/CartContext';
 import { useNavigate, Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
@@ -8,6 +8,15 @@ import { API_ENDPOINTS } from '../config/api';
 
 const availableColors = ['Natural Beige', 'Ivory White', 'Soft Pink', 'Charcoal Grey', 'Others'];
 const FALLBACK_FRAGRANCES = ['Woody Flora', 'Peach Miami', 'Jasmine', 'Mogra', 'Berry Blast', 'Kesar Chandan', 'British Rose', 'Vanilla', 'English Lavender'];
+
+const PINCODE_REGEX = /^[1-9]\d{5}$/;
+const PINCODE_TIMEOUT_MS = 12000;
+
+// Statuses that stop the order. 'unknown' (lookup service down) does not.
+const PINCODE_ERRORS = {
+    'not-found': "We couldn't find this pincode. Please check it.",
+    undeliverable: "Sorry, we don't deliver to this pincode yet.",
+};
 
 const Checkout = () => {
     const { cartItems, getCartTotal, clearCart, updateQuantity, updateColorFragrance, removeFromCart } = useCart();
@@ -25,6 +34,9 @@ const Checkout = () => {
     });
 
     const [errors, setErrors] = useState({});
+    // idle | checking | deliverable | undeliverable | not-found | unknown
+    const [pincodeStatus, setPincodeStatus] = useState('idle');
+    const autofilled = useRef({ city: '', state: '' });
     const [couponCode, setCouponCode] = useState('');
     const [couponResult, setCouponResult] = useState(null);
     const [giftWrap, setGiftWrap] = useState(false);
@@ -46,9 +58,62 @@ const Checkout = () => {
             .catch((err) => console.error('Error fetching fragrances:', err));
     }, []);
 
+    // Once the pincode is complete, check delivery and fill in city and state.
+    useEffect(() => {
+        const { pincode } = formData;
+        if (!PINCODE_REGEX.test(pincode)) {
+            setPincodeStatus('idle');
+            return;
+        }
+
+        const controller = new AbortController();
+        let cancelled = false;
+        const timer = setTimeout(() => controller.abort(), PINCODE_TIMEOUT_MS);
+        setPincodeStatus('checking');
+
+        fetch(API_ENDPOINTS.PINCODE(pincode), { signal: controller.signal })
+            .then((res) => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.json();
+            })
+            .then((data) => {
+                if (cancelled) return;
+                if (data.city && data.state) {
+                    autofilled.current = { city: data.city, state: data.state };
+                    setFormData((prev) => ({ ...prev, city: data.city, state: data.state }));
+                    setErrors((prev) => ({ ...prev, city: undefined, state: undefined }));
+                }
+                if (data.found === false) setPincodeStatus('not-found');
+                else if (data.deliverable === false) setPincodeStatus('undeliverable');
+                else if (data.deliverable === true) setPincodeStatus('deliverable');
+                else setPincodeStatus('unknown');
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                console.error('Error checking pincode:', err);
+                setPincodeStatus('unknown');
+            })
+            .finally(() => clearTimeout(timer));
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [formData.pincode]);
+
     const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData({ ...formData, [name]: value });
+        const { name } = e.target;
+        const value = name === 'pincode' ? e.target.value.replace(/\D/g, '').slice(0, 6) : e.target.value;
+        setFormData((prev) => {
+            const next = { ...prev, [name]: value };
+            // A new pincode makes the old autofill wrong; keep anything typed by hand.
+            if (name === 'pincode' && value !== prev.pincode) {
+                if (prev.city === autofilled.current.city) next.city = '';
+                if (prev.state === autofilled.current.state) next.state = '';
+            }
+            return next;
+        });
         setErrors(prev => ({ ...prev, [name]: undefined }));
     };
 
@@ -92,11 +157,13 @@ const Checkout = () => {
             errs.state = 'State is required';
         }
         
-        // Pincode validation (5-6 digits)
+        // Pincode validation (6 digits, and somewhere we deliver)
         if (!formData.pincode) {
             errs.pincode = 'Pincode is required';
-        } else if (!/^\d{5,6}$/.test(formData.pincode)) {
-            errs.pincode = 'Enter valid 5-6 digit pincode';
+        } else if (!PINCODE_REGEX.test(formData.pincode)) {
+            errs.pincode = 'Enter a valid 6-digit pincode';
+        } else if (PINCODE_ERRORS[pincodeStatus]) {
+            errs.pincode = PINCODE_ERRORS[pincodeStatus];
         }
         
         // Terms validation
@@ -110,6 +177,11 @@ const Checkout = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (pincodeStatus === 'checking') {
+            toast('Checking delivery to your pincode. Try again in a moment.');
+            return;
+        }
         
         if (!validateForm()) {
             toast.error('Please fix the errors in the form');
@@ -167,6 +239,8 @@ const Checkout = () => {
     };
 
 
+
+    const pincodeError = PINCODE_ERRORS[pincodeStatus] || errors.pincode;
 
     if (cartItems.length === 0) {
         return (
@@ -269,7 +343,34 @@ const Checkout = () => {
                                         <input type="text" name="landmark" value={formData.landmark} onChange={handleChange} className="lp-field" />
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label htmlFor="pincode" className="mb-2 block font-jost text-sm text-[#4A2A1A]/70">Pincode *</label>
+                                        <input
+                                            id="pincode"
+                                            type="text"
+                                            name="pincode"
+                                            inputMode="numeric"
+                                            autoComplete="postal-code"
+                                            value={formData.pincode}
+                                            onChange={handleChange}
+                                            placeholder="6-digit pincode"
+                                            aria-describedby="pincode-status"
+                                            className={`lp-field ${pincodeError ? '!border-red-700' : ''}`}
+                                        />
+                                        <p
+                                            id="pincode-status"
+                                            role="status"
+                                            className={`mt-2 min-h-[1.25rem] font-jost text-sm ${pincodeError ? 'text-red-700' : 'text-[#4A2A1A]/80'}`}
+                                        >
+                                            {pincodeError
+                                                || (pincodeStatus === 'checking' && 'Checking delivery…')
+                                                || (pincodeStatus === 'deliverable' && 'Delivery is available to this pincode.')
+                                                || (pincodeStatus === 'unknown' && "We couldn't check delivery right now. You can still place your order.")
+                                                || (pincodeStatus === 'idle' && 'Enter your pincode to check delivery and fill in your city and state.')}
+                                        </p>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div className="sm:col-span-1">
                                             <label className="mb-2 block font-jost text-sm text-[#4A2A1A]/70">City *</label>
                                             <input type="text" name="city" value={formData.city} onChange={handleChange} className={`lp-field ${errors.city ? '!border-red-700' : ''}`} />
@@ -317,11 +418,6 @@ const Checkout = () => {
                                                 <option>Puducherry</option>
                                             </select>
                                             {errors.state && <p className="text-xs text-red-700 mt-1">{errors.state}</p>}
-                                        </div>
-                                        <div className="sm:col-span-1">
-                                            <label className="mb-2 block font-jost text-sm text-[#4A2A1A]/70">Pincode *</label>
-                                            <input type="text" name="pincode" value={formData.pincode} onChange={handleChange} className={`lp-field ${errors.pincode ? '!border-red-700' : ''}`} />
-                                            {errors.pincode && <p className="mt-1 font-jost text-xs text-red-700">{errors.pincode}</p>}
                                         </div>
                                     </div>
 
