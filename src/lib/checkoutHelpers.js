@@ -1,24 +1,8 @@
 // Helpers for checkout: coupons, shipping, totals, OTP utils (frontend helpers)
 
-export const COUPONS = {
-  WELCOME10: { type: 'percent', value: 10, expires: null },
-  FLAT50: { type: 'flat', value: 50, expires: null }
-};
-
-export function applyCoupon(code, subtotal) {
-  if (!code) return { valid: false, message: 'Enter coupon code' };
-  const key = String(code).trim().toUpperCase();
-  const coupon = COUPONS[key];
-  if (!coupon) return { valid: false, message: 'Invalid or expired coupon' };
-  if (coupon.type === 'percent') {
-    const discount = (subtotal * coupon.value) / 100;
-    return { valid: true, discount, newTotal: Math.max(0, subtotal - discount), message: 'Coupon applied successfully' };
-  }
-  if (coupon.type === 'flat') {
-    const discount = coupon.value;
-    return { valid: true, discount, newTotal: Math.max(0, subtotal - discount), message: 'Coupon applied successfully' };
-  }
-  return { valid: false, message: 'Invalid coupon type' };
+// Discount for a percentage coupon, rounded to paise (the server does the same)
+export function couponDiscountFor(subtotal, percent) {
+  return Math.round(((subtotal * percent) / 100 + Number.EPSILON) * 100) / 100;
 }
 
 // Shipping fee calculator based on order value tiers
@@ -65,7 +49,7 @@ export function makeUpiLink({ pa = 'enpeehandcrafts@axl', pn = 'ENPEE HANDCRAFTS
 }
 
 export default {
-  applyCoupon,
+  couponDiscountFor,
   calculateShipping,
   calculateTotals,
   makeUpiLink

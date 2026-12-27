@@ -3,7 +3,7 @@ import { useCart } from '../context/CartContext';
 import { useNavigate, Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import toast from 'react-hot-toast';
-import { applyCoupon, calculateTotals } from '../lib/checkoutHelpers';
+import { couponDiscountFor, calculateTotals } from '../lib/checkoutHelpers';
 import { API_ENDPOINTS } from '../config/api';
 
 const availableColors = ['Natural Beige', 'Ivory White', 'Soft Pink', 'Charcoal Grey', 'Others'];
@@ -38,7 +38,9 @@ const Checkout = () => {
     const [pincodeStatus, setPincodeStatus] = useState('idle');
     const autofilled = useRef({ city: '', state: '' });
     const [couponCode, setCouponCode] = useState('');
-    const [couponResult, setCouponResult] = useState(null);
+    const [coupon, setCoupon] = useState(null); // applied coupon: { code, percent, token }
+    const [couponError, setCouponError] = useState('');
+    const [applyingCoupon, setApplyingCoupon] = useState(false);
     const [giftWrap, setGiftWrap] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [showTermsModal, setShowTermsModal] = useState(false);
@@ -175,8 +177,51 @@ const Checkout = () => {
         return Object.keys(errs).length === 0;
     };
 
+    // Checks a code with the server and stores the result. Resolves to the
+    // coupon, or null (with couponError set) if it can't be used.
+    const fetchCoupon = async (code) => {
+        setApplyingCoupon(true);
+        setCouponError('');
+        let result = null;
+        try {
+            const res = await fetch(API_ENDPOINTS.VALIDATE_COUPON, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code })
+            });
+            const data = await res.json();
+            if (res.ok) result = data;
+            else setCouponError(data.error || 'Could not check this coupon. Please try again.');
+        } catch (err) {
+            console.error('Error checking coupon:', err);
+            setCouponError('Could not check this coupon. Please try again.');
+        }
+        setCoupon(result);
+        if (result) setCouponCode(result.code);
+        setApplyingCoupon(false);
+        return result;
+    };
+
+    const handleApplyCoupon = async () => {
+        if (applyingCoupon) return;
+        if (!couponCode.trim()) {
+            setCouponError('Enter a coupon code');
+            return;
+        }
+        const result = await fetchCoupon(couponCode);
+        if (result) toast.success('Coupon applied');
+    };
+
+    const removeCoupon = () => {
+        setCoupon(null);
+        setCouponCode('');
+        setCouponError('');
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (applyingCoupon) return;
 
         if (pincodeStatus === 'checking') {
             toast('Checking delivery to your pincode. Try again in a moment.');
@@ -188,8 +233,23 @@ const Checkout = () => {
             return;
         }
 
+        // The coupon may have been disabled since it was applied. Check again
+        // before the customer is shown an amount to pay.
+        let appliedCoupon = null;
+        if (coupon) {
+            appliedCoupon = await fetchCoupon(coupon.code);
+            if (!appliedCoupon) {
+                toast.error('Your coupon could not be applied. Check the new total before ordering.');
+                return;
+            }
+            if (appliedCoupon.percent !== coupon.percent) {
+                toast.error('Your coupon discount has changed. Check the new total before ordering.');
+                return;
+            }
+        }
+
         const subtotal = getCartTotal();
-        const couponDiscount = couponResult && couponResult.valid ? couponResult.discount : 0;
+        const couponDiscount = appliedCoupon ? couponDiscountFor(subtotal, appliedCoupon.percent) : 0;
         const codCharge = paymentMethod === 'cod' ? 50 : 0;
         const totals = calculateTotals(subtotal, { giftWrap, couponDiscount, codCharge });
 
@@ -199,7 +259,8 @@ const Checkout = () => {
             totals,
             status: 'Pending',
             giftWrapApplied: giftWrap,
-            coupon: couponResult && couponResult.valid ? couponCode.trim().toUpperCase() : null,
+            coupon: appliedCoupon?.code || null,
+            couponToken: appliedCoupon?.token || null,
             paymentMethod,
             courierCompany: courierCompany || 'Standard',
             termsAccepted
@@ -240,6 +301,8 @@ const Checkout = () => {
 
 
 
+    // Worked out from the current bag, so it stays right when quantities change
+    const couponDiscount = coupon ? couponDiscountFor(getCartTotal(), coupon.percent) : 0;
     const pincodeError = PINCODE_ERRORS[pincodeStatus] || errors.pincode;
 
     if (cartItems.length === 0) {
@@ -704,22 +767,31 @@ const Checkout = () => {
                                     <div className="mt-3">
                                         <label className="mb-2 block font-jost text-sm text-[#4A2A1A]/70">Coupon</label>
                                         <div className="flex flex-col gap-2 sm:flex-row">
-                                            <input value={couponCode} onChange={(e)=>setCouponCode(e.target.value)} className="lp-field flex-1" aria-label="Coupon code" />
-                                            <button type="button" onClick={() => {
-                                                const res = applyCoupon(couponCode, getCartTotal());
-                                                setCouponResult(res);
-                                                if (res.valid) toast.success(res.message); else toast.error(res.message);
-                                            }} className="lp-btn lp-btn-ghost shrink-0">Apply</button>
+                                            <input
+                                                value={couponCode}
+                                                onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCouponError(''); }}
+                                                onKeyDown={(e) => { if (e.key === 'Enter' && !coupon) handleApplyCoupon(); }}
+                                                readOnly={Boolean(coupon) || applyingCoupon}
+                                                className="lp-field flex-1"
+                                                aria-label="Coupon code"
+                                            />
+                                            {coupon ? (
+                                                <button type="button" onClick={removeCoupon} className="lp-btn lp-btn-ghost shrink-0">Remove</button>
+                                            ) : (
+                                                <button type="button" onClick={handleApplyCoupon} disabled={applyingCoupon} className="lp-btn lp-btn-ghost shrink-0 disabled:opacity-60">
+                                                    {applyingCoupon ? 'Checking…' : 'Apply'}
+                                                </button>
+                                            )}
                                         </div>
-                                        {couponResult && (
-                                            <p className={`mt-2 font-jost text-sm ${couponResult.valid ? 'text-[#4A2A1A]' : 'text-red-700'}`}>{couponResult.message}{couponResult.valid ? ` Saved ₹${couponResult.discount.toFixed(2)}` : ''}</p>
+                                        {coupon && (
+                                            <p className="mt-2 font-jost text-sm text-[#4A2A1A]">{coupon.code} applied: {coupon.percent}% off. You save ₹{couponDiscount.toFixed(2)}.</p>
                                         )}
+                                        {couponError && <p className="mt-2 font-jost text-sm text-red-700">{couponError}</p>}
                                     </div>
 
                                     {/* computed totals */}
                                     {(() => {
                                         const subtotal = getCartTotal();
-                                        const couponDiscount = couponResult && couponResult.valid ? couponResult.discount : 0;
                                         const codCharge = paymentMethod === 'cod' ? 50 : 0;
                                         const t = calculateTotals(subtotal, { giftWrap, couponDiscount, codCharge });
                                         return (

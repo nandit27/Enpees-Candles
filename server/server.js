@@ -12,6 +12,8 @@ const connectDB = require('./config/db');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orderRoutes');
 const pincodeRoutes = require('./routes/pincodeRoutes');
+const couponRoutes = require('./routes/couponRoutes');
+const { applyCouponToOrder, CouponError } = require('./services/couponService');
 const { authMiddleware, adminMiddleware } = require('./middleware/auth');
 
 // Configure Cloudinary
@@ -183,6 +185,9 @@ app.use('/api', orderRoutes);
 
 // Pincode lookup (location + delivery availability)
 app.use('/api/pincode', pincodeRoutes);
+
+// Coupon routes
+app.use('/api/coupons', couponRoutes);
 
 // ===== FRAGRANCE ENDPOINTS =====
 
@@ -358,7 +363,7 @@ app.post('/api/orders', async (req, res) => {
 
         const orderData = {
             orderId,
-            ...req.body,
+            ...applyCouponToOrder(req.body),
             user: req.user ? req.user._id : null,
             status: 'PENDING'
         };
@@ -394,6 +399,7 @@ app.post('/api/orders', async (req, res) => {
 
         res.status(201).json(newOrder);
     } catch (error) {
+        if (error instanceof CouponError) return res.status(400).json({ error: error.message });
         console.error('Error creating order:', error);
         res.status(500).json({ error: 'Failed to create order' });
     }
@@ -627,7 +633,7 @@ app.post('/api/payments/confirm', uploadPayment.single('screenshot'), async (req
         console.log('✅ File uploaded to Cloudinary:', screenshotUrl);
         
         // Parse order data
-        const orderData = JSON.parse(req.body.orderData);
+        const orderData = applyCouponToOrder(JSON.parse(req.body.orderData));
         
         // Generate order ID: hrminssddmmyy (single number, IST timezone)
         const now = new Date();
@@ -679,6 +685,7 @@ app.post('/api/payments/confirm', uploadPayment.single('screenshot'), async (req
         
         res.json({ success: true, order: newOrder, fileUrl: screenshotUrl });
     } catch (error) {
+        if (error instanceof CouponError) return res.status(400).json({ error: error.message });
         console.error('❌ Error uploading payment confirmation:', error);
         console.error('Error stack:', error.stack);
         res.status(500).json({ error: 'Failed to confirm payment', details: error.message });

@@ -179,7 +179,7 @@ const sendEmail = async (to, subject, html) => {
 const mailService = {
     sendOrderPlacedMail: async (orderData) => {
         const html = emailTemplates.orderPlaced(orderData);
-        const adminEmail = 'enpeescandles@gmail.com';
+        const adminEmail = 'enpeecandles@gmail.com';
         
         let customerResult = { success: true, skipped: true, message: 'No email provided' };
         
@@ -294,7 +294,7 @@ const mailService = {
                 
                 <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #EAD2C0; text-align: center;">
                     <p style="color: #554B47; font-size: 12px; margin: 0;">
-                        Email: enpeescandles@gmail.com
+                        Email: enpeecandles@gmail.com
                     </p>
                 </div>
             </div>

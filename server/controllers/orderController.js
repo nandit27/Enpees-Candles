@@ -208,7 +208,10 @@ const orderController = {
 
             // Calculate new totals
             const newSubtotal = order.totals.subtotal - unavailableSubtotal;
-            const refundAmount = unavailableSubtotal;
+            // Refund what was actually paid: take off the coupon's share of these items
+            const { subtotal, discount } = order.totals;
+            const paidShare = subtotal > 0 ? 1 - (discount || 0) / subtotal : 1;
+            const refundAmount = Math.round(unavailableSubtotal * paidShare * 100) / 100;
 
             // Update order with partial order information
             order.isPartialOrder = true;

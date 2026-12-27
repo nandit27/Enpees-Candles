@@ -47,6 +47,11 @@ export const API_ENDPOINTS = {
     BULK_INQUIRY: `${API_BASE_URL}/inquiries/bulk`,
     REPLY_INQUIRY: `${API_BASE_URL}/inquiries/reply`,
     
+    // Coupons
+    COUPONS: `${API_BASE_URL}/coupons`,
+    COUPON_BY_ID: (id) => `${API_BASE_URL}/coupons/${id}`,
+    VALIDATE_COUPON: `${API_BASE_URL}/coupons/validate`,
+
     // Pincode lookup (city/state + delivery availability)
     PINCODE: (pincode) => `${API_BASE_URL}/pincode/${pincode}`,
 

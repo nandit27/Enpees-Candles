@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import LazyImage from '../components/LazyImage';
 import { API_ENDPOINTS } from '../config/api';
 import toast from 'react-hot-toast';
+import Coupons from './admin/Coupons';
 import flowerCandle from '../assets/Flower_Glass_Jar_Candle__199.webp';
 import vanillaCandle from '../assets/Vanilla_Bliss_Glass_Jar_Candle__249.webp';
 import sandalwoodCandle from '../assets/Chai_Biscuit_Glass_Candle___90.webp';
@@ -530,6 +531,13 @@ const Admin = () => {    const navigate = useNavigate();
                             >
                                 <span className="material-symbols-outlined text-2xl">air_freshener</span>
                                 <p className={`text-sm leading-normal ${activeView === 'fragrances' ? 'font-bold' : 'font-medium'}`}>Fragrances</p>
+                            </button>
+                            <button
+                                onClick={() => { setActiveView('coupons'); setIsMobileMenuOpen(false); }}
+                                className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${activeView === 'coupons' ? 'bg-[#FAF6EF] text-[#3B2A23]' : 'text-[#EAD2C0] hover:bg-white/10'}`}
+                            >
+                                <span className="material-symbols-outlined text-2xl">sell</span>
+                                <p className={`text-sm leading-normal ${activeView === 'coupons' ? 'font-bold' : 'font-medium'}`}>Coupons</p>
                             </button>
                         </nav>
                     </div>
@@ -1557,6 +1565,8 @@ const Admin = () => {    const navigate = useNavigate();
                             )}
                         </div>
                     )}
+                    {/* Coupons View */}
+                    {activeView === 'coupons' && <Coupons />}
                 </main>
             </div>
 

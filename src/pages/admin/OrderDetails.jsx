@@ -355,6 +355,12 @@ const OrderDetails = () => {
                                 <span>Subtotal</span>
                                 <span>₹{order.totals.subtotal}</span>
                             </div>
+                            {order.totals.discount > 0 && (
+                                <div className="flex justify-between text-[#EAD2C0] mb-2">
+                                    <span>Coupon{order.coupon ? ` (${order.coupon})` : ''}</span>
+                                    <span>-₹{order.totals.discount}</span>
+                                </div>
+                            )}
                             {order.totals.shipping > 0 && (
                                 <div className="flex justify-between text-[#EAD2C0] mb-2">
                                     <span>Shipping</span>
