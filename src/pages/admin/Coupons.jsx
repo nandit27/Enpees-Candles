@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { API_ENDPOINTS } from '../../config/api';
+import { couponLabel } from '../../lib/checkoutHelpers';
 
 /* Admin API call. Resolves with the JSON body, or throws the server's message. */
 const request = async (url, method = 'GET', body) => {
@@ -21,7 +22,9 @@ const Coupons = () => {
     const [coupons, setCoupons] = useState([]);
     const [status, setStatus] = useState('loading'); // loading | ready | error
     const [code, setCode] = useState('');
-    const [percent, setPercent] = useState('');
+    const [type, setType] = useState('percent'); // percent | flat
+    const [value, setValue] = useState('');
+    const [minOrder, setMinOrder] = useState('');
     const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState(null);
 
@@ -37,10 +40,16 @@ const Coupons = () => {
         e.preventDefault();
         setSaving(true);
         try {
-            const created = await request(API_ENDPOINTS.COUPONS, 'POST', { code, percent: Number(percent) });
+            const created = await request(API_ENDPOINTS.COUPONS, 'POST', {
+                code,
+                type,
+                [type === 'flat' ? 'amount' : 'percent']: Number(value),
+                minOrder: Number(minOrder) || 0
+            });
             setCoupons((prev) => [created, ...prev]);
             setCode('');
-            setPercent('');
+            setValue('');
+            setMinOrder('');
             toast.success(`${created.code} is active`);
         } catch (err) {
             toast.error(err.message);
@@ -80,11 +89,11 @@ const Coupons = () => {
         <div className="flex flex-col gap-8">
             <div className="flex flex-col gap-1 sm:gap-2">
                 <p className="text-2xl sm:text-3xl lg:text-4xl font-black leading-tight tracking-tighter text-[#FFF7ED]">Coupon Management</p>
-                <p className="text-sm sm:text-base font-normal leading-normal text-[#EAD2C0]">Customers enter a code at checkout and get the percentage off their subtotal.</p>
+                <p className="text-sm sm:text-base font-normal leading-normal text-[#EAD2C0]">Customers enter a code at checkout and get the discount off their subtotal. A minimum order counts the subtotal, before shipping.</p>
             </div>
 
-            <form onSubmit={handleAdd} className="flex flex-col sm:flex-row sm:items-end gap-3 max-w-2xl">
-                <label className="flex-1 text-sm text-[#EAD2C0] font-medium">
+            <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1fr_11rem_8rem_10rem_auto] items-end gap-3 max-w-2xl xl:max-w-5xl">
+                <label className="text-sm text-[#EAD2C0] font-medium">
                     Coupon code
                     <input
                         type="text"
@@ -97,17 +106,40 @@ const Coupons = () => {
                         className="mt-1 w-full p-3 rounded-lg bg-[#FFF7ED]/10 border border-[#FFF7ED]/20 text-white placeholder-white/50"
                     />
                 </label>
-                <label className="sm:w-36 text-sm text-[#EAD2C0] font-medium">
-                    Discount %
+                <label className="text-sm text-[#EAD2C0] font-medium">
+                    Discount type
+                    <select
+                        value={type}
+                        onChange={(e) => { setType(e.target.value); setValue(''); }}
+                        className="mt-1 w-full p-3 rounded-lg bg-[#4A3830] border border-[#FFF7ED]/20 text-white"
+                    >
+                        <option value="percent">Percentage (%)</option>
+                        <option value="flat">Fixed amount (₹)</option>
+                    </select>
+                </label>
+                <label className="text-sm text-[#EAD2C0] font-medium">
+                    {type === 'flat' ? 'Amount off ₹' : 'Discount %'}
                     <input
                         type="number"
                         required
                         min={1}
-                        max={100}
+                        max={type === 'flat' ? undefined : 100}
                         step="any"
-                        placeholder="e.g. 20"
-                        value={percent}
-                        onChange={(e) => setPercent(e.target.value)}
+                        placeholder={type === 'flat' ? 'e.g. 100' : 'e.g. 20'}
+                        value={value}
+                        onChange={(e) => setValue(e.target.value)}
+                        className="mt-1 w-full p-3 rounded-lg bg-[#FFF7ED]/10 border border-[#FFF7ED]/20 text-white placeholder-white/50"
+                    />
+                </label>
+                <label className="text-sm text-[#EAD2C0] font-medium">
+                    Minimum order ₹
+                    <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        placeholder="No minimum"
+                        value={minOrder}
+                        onChange={(e) => setMinOrder(e.target.value)}
                         className="mt-1 w-full p-3 rounded-lg bg-[#FFF7ED]/10 border border-[#FFF7ED]/20 text-white placeholder-white/50"
                     />
                 </label>
@@ -140,7 +172,7 @@ const Coupons = () => {
                         <li key={coupon._id} className="flex flex-wrap items-center gap-3 rounded-lg p-4 bg-[#FFF7ED]/10 border border-[#FFF7ED]/20">
                             <div className={`min-w-0 flex-1 ${coupon.active ? '' : 'opacity-60'}`}>
                                 <p className="text-base font-bold tracking-wide text-[#FFF7ED] break-all">{coupon.code}</p>
-                                <p className="text-sm text-[#EAD2C0]">{coupon.percent}% off · {coupon.active ? 'Active' : 'Disabled'}</p>
+                                <p className="text-sm text-[#EAD2C0]">{couponLabel(coupon)} · {coupon.minOrder > 0 ? `Orders of ₹${coupon.minOrder} or more` : 'No minimum'} · {coupon.active ? 'Active' : 'Disabled'}</p>
                             </div>
                             <button
                                 type="button"

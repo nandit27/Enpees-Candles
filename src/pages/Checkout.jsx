@@ -3,7 +3,7 @@ import { useCart } from '../context/CartContext';
 import { useNavigate, Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import toast from 'react-hot-toast';
-import { couponDiscountFor, calculateTotals } from '../lib/checkoutHelpers';
+import { couponDiscountFor, couponLabel, calculateTotals } from '../lib/checkoutHelpers';
 import { API_ENDPOINTS } from '../config/api';
 
 const availableColors = ['Natural Beige', 'Ivory White', 'Soft Pink', 'Charcoal Grey', 'Others'];
@@ -38,7 +38,7 @@ const Checkout = () => {
     const [pincodeStatus, setPincodeStatus] = useState('idle');
     const autofilled = useRef({ city: '', state: '' });
     const [couponCode, setCouponCode] = useState('');
-    const [coupon, setCoupon] = useState(null); // applied coupon: { code, percent, token }
+    const [coupon, setCoupon] = useState(null); // applied coupon: { code, type, percent, amount, minOrder, token }
     const [couponError, setCouponError] = useState('');
     const [applyingCoupon, setApplyingCoupon] = useState(false);
     const [giftWrap, setGiftWrap] = useState(false);
@@ -209,7 +209,7 @@ const Checkout = () => {
             return;
         }
         const result = await fetchCoupon(couponCode);
-        if (result) toast.success('Coupon applied');
+        if (result && couponDiscountFor(result, getCartTotal()) > 0) toast.success('Coupon applied');
     };
 
     const removeCoupon = () => {
@@ -242,14 +242,16 @@ const Checkout = () => {
                 toast.error('Your coupon could not be applied. Check the new total before ordering.');
                 return;
             }
-            if (appliedCoupon.percent !== coupon.percent) {
+            if (couponDiscountFor(appliedCoupon, getCartTotal()) !== couponDiscountFor(coupon, getCartTotal())) {
                 toast.error('Your coupon discount has changed. Check the new total before ordering.');
                 return;
             }
+            // Below the minimum order: the total on screen has no discount
+            if (couponDiscountFor(appliedCoupon, getCartTotal()) === 0) appliedCoupon = null;
         }
 
         const subtotal = getCartTotal();
-        const couponDiscount = appliedCoupon ? couponDiscountFor(subtotal, appliedCoupon.percent) : 0;
+        const couponDiscount = couponDiscountFor(appliedCoupon, subtotal);
         const codCharge = paymentMethod === 'cod' ? 50 : 0;
         const totals = calculateTotals(subtotal, { giftWrap, couponDiscount, codCharge });
 
@@ -302,7 +304,8 @@ const Checkout = () => {
 
 
     // Worked out from the current bag, so it stays right when quantities change
-    const couponDiscount = coupon ? couponDiscountFor(getCartTotal(), coupon.percent) : 0;
+    const couponDiscount = couponDiscountFor(coupon, getCartTotal());
+    const couponShortfall = coupon ? Math.max(0, (coupon.minOrder || 0) - getCartTotal()) : 0;
     const pincodeError = PINCODE_ERRORS[pincodeStatus] || errors.pincode;
 
     if (cartItems.length === 0) {
@@ -783,8 +786,11 @@ const Checkout = () => {
                                                 </button>
                                             )}
                                         </div>
-                                        {coupon && (
-                                            <p className="mt-2 font-jost text-sm text-[#4A2A1A]">{coupon.code} applied: {coupon.percent}% off. You save ₹{couponDiscount.toFixed(2)}.</p>
+                                        {coupon && couponShortfall === 0 && (
+                                            <p className="mt-2 font-jost text-sm text-[#4A2A1A]">{coupon.code} applied: {couponLabel(coupon)}. You save ₹{couponDiscount.toFixed(2)}.</p>
+                                        )}
+                                        {couponShortfall > 0 && (
+                                            <p className="mt-2 font-jost text-sm text-red-700">{coupon.code} needs an order of ₹{coupon.minOrder} or more. Add ₹{couponShortfall.toFixed(2)} more to get {couponLabel(coupon)}.</p>
                                         )}
                                         {couponError && <p className="mt-2 font-jost text-sm text-red-700">{couponError}</p>}
                                     </div>

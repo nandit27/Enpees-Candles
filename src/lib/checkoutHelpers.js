@@ -1,8 +1,16 @@
 // Helpers for checkout: coupons, shipping, totals, OTP utils (frontend helpers)
 
-// Discount for a percentage coupon, rounded to paise (the server does the same)
-export function couponDiscountFor(subtotal, percent) {
-  return Math.round(((subtotal * percent) / 100 + Number.EPSILON) * 100) / 100;
+// Discount in rupees for a coupon. Zero below its minimum order, and never more
+// than the subtotal. The server does the same in server/services/couponService.js.
+export function couponDiscountFor(coupon, subtotal) {
+  if (!coupon || subtotal < (coupon.minOrder || 0)) return 0;
+  const discount = coupon.type === 'flat' ? coupon.amount : (subtotal * coupon.percent) / 100;
+  return Math.round((Math.min(discount, subtotal) + Number.EPSILON) * 100) / 100;
+}
+
+// "20% off" or "₹100 off"
+export function couponLabel(coupon) {
+  return coupon.type === 'flat' ? `₹${coupon.amount} off` : `${coupon.percent}% off`;
 }
 
 // Shipping fee calculator based on order value tiers
@@ -50,6 +58,7 @@ export function makeUpiLink({ pa = 'enpeehandcrafts@axl', pn = 'ENPEE HANDCRAFTS
 
 export default {
   couponDiscountFor,
+  couponLabel,
   calculateShipping,
   calculateTotals,
   makeUpiLink

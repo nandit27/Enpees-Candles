@@ -35,14 +35,27 @@ router.get('/', adminOnly, async (req, res) => {
 router.post('/', adminOnly, async (req, res) => {
     try {
         const code = normaliseCode(req.body.code);
-        const percent = Number(req.body.percent);
+        const type = req.body.type === 'flat' ? 'flat' : 'percent';
+        const minOrder = Number(req.body.minOrder || 0);
         if (!/^[A-Z0-9_-]{3,20}$/.test(code)) {
             return res.status(400).json({ error: 'Use 3 to 20 letters, numbers, - or _ for the code' });
         }
-        if (!(percent >= 1 && percent <= 100)) {
-            return res.status(400).json({ error: 'Discount must be between 1 and 100 percent' });
+        const terms = { code, type, minOrder };
+        if (type === 'flat') {
+            terms.amount = Number(req.body.amount);
+            if (!(terms.amount >= 1 && Number.isFinite(terms.amount))) {
+                return res.status(400).json({ error: 'Discount must be at least ₹1' });
+            }
+        } else {
+            terms.percent = Number(req.body.percent);
+            if (!(terms.percent >= 1 && terms.percent <= 100)) {
+                return res.status(400).json({ error: 'Discount must be between 1 and 100 percent' });
+            }
         }
-        res.status(201).json(await Coupon.create({ code, percent }));
+        if (!(minOrder >= 0 && Number.isFinite(minOrder))) {
+            return res.status(400).json({ error: 'Minimum order must be ₹0 or more' });
+        }
+        res.status(201).json(await Coupon.create(terms));
     } catch (error) {
         if (error.code === 11000) {
             return res.status(400).json({ error: 'This coupon code already exists' });
